@@ -996,6 +996,42 @@ test("prepareXrayTestExecutionsList leaves a restored testcase details page befo
   }
 });
 
+test("prepareXrayTestExecutionsList leaves a restored board whose route hash is written late", async () => {
+  // Live Xray writes the restored route (#page=...) well after the Testing Board URL loads.
+  // The board has its own search box, so "list loaded" is true there, and the old code
+  // saw no page= hash, assumed the list, and searched the wrong page (rowCount: 0).
+  const { chromium } = require("@playwright/test");
+  const browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage();
+
+  try {
+    await page.route("https://jira.test/**", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `
+          <input id="search" placeholder="Search" />
+          <a href="#" id="crumb">Test Executions</a>
+          <script>
+            document.getElementById("crumb").addEventListener("click", (event) => {
+              event.preventDefault();
+              location.hash = "page=test-executions";
+            });
+            setTimeout(() => {
+              if (!location.hash) location.hash = "page=test-execution-board&testExecutionId=74088";
+            }, 10000);
+          </script>`,
+      }),
+    );
+    await page.goto("https://jira.test/jira/apps/a/b/testing-board");
+
+    await prepareXrayTestExecutionsList(page, () => {}, { timeoutMs: 8000 });
+
+    assert.match(page.url(), /#page=test-executions$/);
+  } finally {
+    await browser.close();
+  }
+});
+
 test("leaves the test executions list alone when it is already showing", async () => {
   const { chromium } = require("@playwright/test");
   const browser = await chromium.launch({ headless: true });

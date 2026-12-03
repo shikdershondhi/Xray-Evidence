@@ -499,8 +499,10 @@ function isTestExecutionsListUrl(url) {
 async function ensureXrayTestExecutionsList(page, options = {}) {
   const timeoutMs = Math.max(500, Number(options.timeoutMs) || 15000);
 
-  // Let the app settle on a route; its hash is written shortly after the page loads.
-  const settleDeadline = Date.now() + Math.min(timeoutMs, 8000);
+  // Let the app settle on a route. Live Xray writes the restored route (#page=...) well
+  // after the Testing Board URL loads (observed 10-15s), so wait longer than the old 8s:
+  // returning early on a hash-less URL meant searching the restored board, not the list.
+  const settleDeadline = Date.now() + (Number(options.settleMs) || 25000);
   while (!/page=/i.test(page.url()) && Date.now() < settleDeadline) {
     await page.waitForTimeout(250);
   }
@@ -548,6 +550,10 @@ async function ensureXrayTestExecutionsList(page, options = {}) {
 async function prepareXrayTestExecutionsList(page, notify, options = {}) {
   await ensureXrayTestExecutionsList(page);
   await waitForXrayAppReady(page, notify, options);
+  // The app can change route while it loads (a restored page can replace the list), and a
+  // restored board has its own search box, so "app ready" alone does not prove this is the
+  // list. Re-verify; a no-op when already on the list.
+  await ensureXrayTestExecutionsList(page, { settleMs: 2000 });
 }
 
 async function openTestExecution(page, summary, options = {}) {

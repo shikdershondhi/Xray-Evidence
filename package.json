@@ -1,6 +1,6 @@
 {
   "name": "xray-evidence",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Standalone Xray Markdown evidence builder and local workflow server.",
   "main": "open-evidence.js",
   "type": "commonjs",
